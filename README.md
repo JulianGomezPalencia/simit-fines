@@ -1,16 +1,18 @@
 # Multas SIMIT 2019–2025 | Pago registrado en Colombia
 
-**Pregunta.** ¿En qué grupos conviene revisar primero la cobertura y comparabilidad del estado de pago? Para un equipo de seguimiento, priorizaría los segmentos de mayor volumen y compararía primero cohortes con antigüedad semejante.
+Si el equipo puede revisar dos jurisdicciones, empezaría por **Antioquia y Valle del Cauca**. Juntas reúnen **7.384.045 de las 14.165.876 filas sin pago registrado (52,13%)**. Frente a revisar Antioquia y Bogotá D. C., esa selección cubre 1.011.543 filas adicionales. Si el objetivo es detectar vacíos de reporte, empezaría por Amazonas y Guainía y confirmaría cuándo reportó cada organismo.
 
-![Pago registrado por año de imposición y rango del valor. Baja de 66,3% en 2019 a 46,1% en 2025; en 2025 se registra 51,62% en el tramo de 250 a menos de 500 mil COP y 29,37% en el de un millón o más.](img/pago-registrado.png)
+![Antioquia y Valle del Cauca encabezan las jurisdicciones por volumen de registros sin pago.](img/prioridad-territorial.png)
 
-- **55,51%** con pago registrado (17.673.841 de 31.839.717 filas con estado conocido). Al acotar a multas de 2019–2023, la proporción sube a **59,31%** (20.256.663 filas).
-- **414.060 → 604.043 COP** de mediana nominal positiva entre 2019 y 2025. Dentro de la cohorte de **2025**, el tramo de 250 a menos de 500 mil registra **51,62%** (109.849 de 212.809), y el de un millón o más, **29,37%** (430.184 de 1.464.465).
-- **Antioquia y Bogotá D. C.** concentran 14,38 millones de filas. El pago registrado es 45,12% y 71,40%, respectivamente. Revisaría primero la mezcla de vigencias y rangos de valor de estas jurisdicciones antes de interpretar la brecha.
+De 31.839.717 filas de 2019–2025, 17.673.841 registran pago (55,51%). La brecha Bogotá–Antioquia pasa de **26,28 a 25,65 puntos** al aplicar la misma distribución nacional por vigencia. En otro ejercicio, solo para montos positivos de 2025, pasa de **26,21 a 22,76 puntos** al ponderar por tramo nominal. Revisaría con los responsables del reporte los 28.529 montos no positivos de Bogotá en 2025 y las reglas de actualización.
 
-La exportación captura un estado en un solo corte. La fecha de pago, el dinero efectivamente recaudado y la exposición poblacional o vehicular quedan fuera de los datos. Las diferencias pueden reflejar tiempo de seguimiento, mezcla y calidad del reporte. Los montos son nominales.
+El corte captura estados registrados, con distinto seguimiento según la cohorte. Los conteos dimensionan la revisión. La fuente carece de fecha de pago, identificador único de multa y monto efectivamente recaudado.
 
-[¿Qué cambia si se filtran placas y duplicados?](docs/metodo.md) La tasa pasa de 55,51% a 56,16%. El análisis principal conserva todas las filas porque la fuente carece de un identificador único de multa.
+## ¿Dónde se concentra el volumen en 2025?
+
+El tramo de 500.000 a menos de un millón de pesos concentra más filas sin pago. El de un millón o más tiene la menor proporción pagada. Priorizar por volumen y priorizar por tasa llevan a decisiones distintas.
+
+![SIMIT 2025. El tramo de 500 mil a menos de un millón COP concentra 2.073.383 filas sin pago registrado. El tramo de un millón o más tiene la menor tasa, 29,37%.](img/pago-registrado.png)
 
 ## Reproducir
 
@@ -22,7 +24,7 @@ pip install -r requirements.txt
 python build.py /ruta/al/archivo.csv    # descarga CSV oficial por separado (~2,2 GB)
 bash verify.sh
 pip install -r requirements-viz.txt
-python -m unittest test_plot          # verifica las series por cohorte
+python -m unittest discover          # prueba el parser, denominadores y gráficos
 python plot.py
 ```
 
@@ -30,4 +32,4 @@ python plot.py
 
 ## English summary
 
-Colombia's SIMIT export records payment for 55.51% of 31.84 million traffic fine records issued in 2019–2025. Rates vary by issue year, nominal fine amount and department. Compare equal-follow-up cohorts before interpreting these gaps. The repository contains a DuckDB build, aggregate-only outputs and offline checks.
+I analyzed 31.84 million Colombian traffic fine records in DuckDB. If a review team can cover two departments, Antioquia and Valle del Cauca account for 52.13% of records without a recorded payment. Applying common national weights by year or by 2025 fine band narrows the gap between Bogotá and Antioquia. The repository includes the aggregate tables, a reproducible build and offline checks.

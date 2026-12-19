@@ -6,15 +6,15 @@ La Federación Colombiana de Municipios publica *Historial de Multas reportados 
 
 ## Reglas
 
-- **Lectura.** CSV UTF-8, coma, comillas dobles, campos como texto. La tabla temporal descartable se genera con 768 MB de memoria configurada para DuckDB y dos hilos. Reserva espacio temporal en disco.
+- **Lectura.** CSV UTF-8, coma, comillas dobles, campos como texto. La vista de lectura se consulta con 768 MB de memoria configurada para DuckDB y dos hilos. El directorio temporal de trabajo se elimina al terminar.
 - **Periodo.** Fecha de multa válida, ISO o día/mes/año; año de imposición de 2019 a 2025. VIGENCIA se usa como control. Ninguna fecha inválida, fila fuera del periodo ni discrepancia de vigencia en esta copia.
 - **Pago.** Recorte de espacios, normalización Unicode y mayúsculas. SI/SÍ → 1, NO → 0. El resto se cuenta como desconocido. El denominador de la tasa son estados conocidos. En este corte los 31.839.717 estados son conocidos.
 - **Valor.** Pesos enteros con comas como separadores de miles cuando el patrón es válido. De 31.839.717 montos, 202.152 valores no positivos se conservan en la tasa general y se excluyen de medianas, tramos y correlación. Quedan 31.637.565 valores positivos y ningún formato inválido.
-- **Lugar.** Se recortan espacios y normalizan mayúsculas del departamento. Ciudad solo aporta un conteo de faltantes. Se publican departamentos con volumen suficiente y se agrupan las categorías menores a 100. Ningún departamento ni ciudad faltante en esta copia. Los departamentos publicados suman el universo analizado.
+- **Lugar.** Se recortan espacios y normalizan mayúsculas del departamento. Ciudad solo aporta un conteo de faltantes. Se publican departamentos con volumen suficiente y se agrupan las categorías menores a 100. Si el grupo combinado queda por debajo de 100 filas, se omite. Su diferencia con el total nacional permite detectar que hay un remanente. Ningún departamento ni ciudad faltante en esta copia. Los departamentos publicados suman el universo analizado.
 
 ## Lectura para seguimiento
 
-### ¿Cuánto cambia el resultado al filtrar registros?
+### Sensibilidad histórica al filtrado de filas
 
 | Población | Filas | Con pago | Proporción |
 |---|---:|---:|---:|
@@ -39,7 +39,24 @@ El tramo de un millón o más pasa de 19.894 de 3.558.712 valores positivos en 2
 | 2019–2024 | 25.799.670 | 57,71% | −0,078 |
 | 2019–2025 | 31.839.717 | 55,51% | −0,080 |
 
-Quitar cohortes recientes modifica antigüedad y composición simultáneamente. Esta sensibilidad no identifica el efecto del tiempo. Para evaluar pagos a 90 o 180 días, harían falta fecha de pago, fecha de observación y cohortes con el mismo seguimiento. Para comparar territorios, solicita primero tabulados coherentes por departamento, cohorte y rango, además de información sobre oportunidad de reporte. Los conteos sirven para organizar una revisión de cobertura, sin estimar propensión causal, exposición ni recaudo. El valor de multa es nominal y el estado es categórico.
+Quitar cohortes recientes modifica antigüedad y composición simultáneamente. Esta sensibilidad no identifica el efecto del tiempo. Para evaluar pagos a 90 o 180 días, harían falta fecha de pago, fecha de observación y cohortes con el mismo seguimiento.
+
+### Prioridad territorial y cobertura
+
+Se ordenan las jurisdicciones por estados conocidos menos pagados. Antioquia aporta 4.721.071 filas, Valle del Cauca 2.662.974 y Bogotá D. C. 1.651.431. Las dos primeras cubren 7.384.045 de 14.165.876 (52,13%). Este objetivo mide alcance de revisión. Para detectar vacíos, las primeras consultas serían por Amazonas (solo 2023–2025) y Guainía (sin filas en 2021). Una vigencia ausente puede reflejar falta de reporte. La Guajira queda por debajo del 16% en las siete vigencias, lo que justifica revisar cómo y cuándo se actualizan sus estados.
+
+| Universo y pesos | Antioquia | Bogotá D. C. | Brecha (puntos) |
+|---|---:|---:|---:|
+| 2019–2025, tasas brutas | 45,12% | 71,40% | 26,28 |
+| 2019–2025, pesos nacionales por vigencia | 45,45% | 71,10% | 25,65 |
+| 2025, montos positivos, tasas brutas | 39,15% | 65,35% | 26,21 |
+| 2025, montos positivos, pesos nacionales por tramo | 39,18% | 61,95% | 22,76 |
+
+Para cada ejercicio, se multiplica la tasa local de cada estrato por su peso nacional (estados conocidos del estrato sobre el total conocido elegible) y se suman los productos. Se requiere cobertura de todos los estratos con peso positivo. Las brechas se calculan antes de redondear. En el tramo de 500 mil a menos de un millón, Antioquia registra 41,66% y Bogotá 69,34%. Los ajustes describen diferencias de composición. Siguen pendientes la antigüedad dentro del año, el tipo de infracción y las prácticas de reporte.
+
+Bogotá reúne 28.529 de 37.947 montos no positivos nacionales de 2025 (75,18%). Son 3,26% de sus filas frente a 0,06% en Antioquia. El corte tiene cero importes inválidos. Se conservan en el indicador general y se separan en el cruce. Conviene comprobar el diccionario de estados y el significado de esos valores con los organismos antes de cambiar el denominador. Las tasas miden estados registrados y el volumen dimensiona una revisión de calidad.
+
+[Gráfico secundario por cohorte de imposición](../img/pago-por-cohorte.png). Las cohortes tienen distinto tiempo de seguimiento. Las bandas usan valores nominales, por lo que un reajuste puede mover una misma infracción entre bandas.
 
 ## Salidas
 
@@ -49,6 +66,8 @@ Quitar cohortes recientes modifica antigüedad y composición simultáneamente. 
 | `anual.csv` | Año de multa. Conocidos y pagados para cada cohorte; mediana solo con valor positivo. |
 | `rangos.csv` | Año × banda de valor nominal positivo. Las bandas suman los valores válidos de cada año. |
 | `territorio.csv` | Departamento reportado. Suma nacional y tasas con denominador conocido. |
+| `territorio_anual.csv` | Seis jurisdicciones seleccionadas × vigencia. |
+| `territorio_tramos.csv` | Antioquia, Bogotá D. C. y total nacional × banda de 2025. Incluye banda 0. |
 | `sensibilidad.csv` | Última cohorte anual incluida. Pearson usa los pares válidos y la tasa usa estados conocidos. |
 
-La ejecución completa sobre el CSV de 2.217.035.820 bytes reconstruyó las cinco tablas. `bash verify.sh` comprueba sumas, esquemas y cifras sin abrir el CSV. `python plot.py` solo lee resultados agregados.
+La ejecución completa sobre el CSV de 2.217.035.820 bytes reconstruyó las siete tablas. `bash verify.sh` comprueba sumas, esquemas y cifras sin abrir el CSV. `python plot.py` solo lee resultados agregados. Los cruces se limitan a grupos amplios con al menos 100 filas y publican totales de filas, estados conocidos y pagos. Las filas conocidas sin pago y las desconocidas se obtienen por diferencia.

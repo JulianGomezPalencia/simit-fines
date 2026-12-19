@@ -7,9 +7,16 @@ from pathlib import Path
 import duckdb
 
 ROOT = Path(__file__).resolve().parent
-COUNTS = "count(*) n, count(paid) conocidos, countif(paid = 1) pagados"
+COUNTS = "count(*) n, count(paid) conocidos, count(*) FILTER (WHERE paid = 1) pagados"
 ELIGIBLE = "year(fecha) BETWEEN 2019 AND 2025"
 AMOUNT = "valor > 0"
+BAND = """CASE WHEN valor IS NULL OR valor <= 0 THEN '0: no positivo o inválido'
+             WHEN valor < 250000 THEN '1: <250 mil'
+             WHEN valor < 500000 THEN '2: 250 a <500 mil'
+             WHEN valor < 1000000 THEN '3: 500 mil a <1 millón'
+             ELSE '4: 1 millón o más' END"""
+KEY_ZONES = "'ANTIOQUIA', 'BOGOTA D.C.', 'VALLE DEL CAUCA', 'LA GUAJIRA', 'AMAZONAS', 'GUAINIA'"
+
 QUERIES = {
     "calidad": f"""
         SELECT count(*) filas, countif({ELIGIBLE}) periodo,
@@ -31,10 +38,7 @@ QUERIES = {
     """,
     "rangos": f"""
         SELECT year(fecha) anio,
-        CASE WHEN valor < 250000 THEN '1: <250 mil'
-             WHEN valor < 500000 THEN '2: 250 a <500 mil'
-             WHEN valor < 1000000 THEN '3: 500 mil a <1 millón'
-             ELSE '4: 1 millón o más' END tramo, {COUNTS}
+        {BAND} tramo, {COUNTS}
         FROM base WHERE ({ELIGIBLE}) AND {AMOUNT} GROUP BY 1,2 ORDER BY 1,2
     """,
     "territorio": f"""
@@ -46,6 +50,19 @@ QUERIES = {
                sum(n) n, sum(conocidos) conocidos, sum(pagados) pagados
         FROM grupos GROUP BY 1 HAVING sum(n) >= 100 ORDER BY n DESC, zona
     """,
+    "territorio_anual": f"""
+        SELECT depto zona, year(fecha) anio, {COUNTS}
+        FROM base WHERE {ELIGIBLE} AND depto IN ({KEY_ZONES})
+        GROUP BY 1,2 HAVING count(*) >= 100 ORDER BY 1,2
+    """,
+    "territorio_tramos": f"""
+        SELECT coalesce(depto, 'NACIONAL') zona, year(fecha) anio, {BAND} tramo, {COUNTS}
+        FROM base WHERE year(fecha) = 2025
+        GROUP BY GROUPING SETS ((depto, year(fecha), {BAND}), (year(fecha), {BAND}))
+        HAVING (grouping(depto) = 1 OR depto IN ('ANTIOQUIA', 'BOGOTA D.C.'))
+               AND count(*) >= 100
+        ORDER BY 1,2,3
+    """,
     "sensibilidad": f"""
         SELECT umbral, {COUNTS}, countif(({AMOUNT}) AND paid IS NOT NULL) pares,
         round(corr(valor, paid) FILTER (WHERE {AMOUNT}), 6) correlacion
@@ -55,13 +72,12 @@ QUERIES = {
 }
 
 
-def build(source):
+def build(source, output=ROOT / "data/aggregates"):
     with tempfile.TemporaryDirectory() as scratch, duckdb.connect() as db:
         db.execute("SET memory_limit='768MB'")
         db.execute("SET threads=2")
         db.execute("SET temp_directory=?", [scratch])
-        db.execute("""
-            CREATE TEMP TABLE base AS
+        db.sql("""
             SELECT coalesce(try_cast(FECHA_MULTA AS DATE),
                             cast(try_strptime(trim(FECHA_MULTA), '%d/%m/%Y') AS DATE)) fecha,
                    try_cast(VIGENCIA AS INTEGER) vigencia,
@@ -77,10 +93,10 @@ def build(source):
                           columns={'VIGENCIA':'VARCHAR','PLACA':'VARCHAR','FECHA_MULTA':'VARCHAR',
                                    'VALOR_MULTA':'VARCHAR','DEPARTAMENTO':'VARCHAR',
                                    'CIUDAD':'VARCHAR','PAGADO_SI_NO':'VARCHAR'})
-        """, [str(source)])
+        """, params=[str(source)]).create_view("base")
         for name, query in QUERIES.items():
             result = db.execute(query)
-            with (ROOT / 'data/aggregates' / f'{name}.csv').open('w', encoding='utf-8', newline='') as out:
+            with (output / f'{name}.csv').open('w', encoding='utf-8', newline='') as out:
                 writer = csv.writer(out, lineterminator="\n")
                 writer.writerow(column[0] for column in result.description)
                 writer.writerows(result.fetchall())
@@ -94,4 +110,4 @@ if __name__ == '__main__':
         build(args.csv)
     except (duckdb.Error, OSError):
         parser.exit(1, 'Error de lectura o escritura. Comprueba CSV UTF-8, esquema y espacio temporal.\n')
-    print('Cinco tablas agregadas generadas.')
+    print('Tablas agregadas generadas.')
