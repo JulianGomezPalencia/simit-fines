@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+data/raw/
+data/private/
+*.csv
+!data/aggregates/*.csv
+*.duckdb*
+*.parquet
+.DS_Store
